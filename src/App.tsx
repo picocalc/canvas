@@ -1768,11 +1768,27 @@ export default function App() {
           } else if (node.type === 'cas') {
             const wiredIn = getIn('in');
             const wiredVar = getIn('var');
+            const inSrc = inEdges.find((e) => e.toPort === 'in');
+            const varSrc = inEdges.find((e) => e.toPort === 'var');
+            const inSrcNode = inSrc ? nodes.find((n) => n.id === inSrc.from) : null;
+            const varSrcNode = varSrc ? nodes.find((n) => n.id === varSrc.from) : null;
             const localScope = { ...scopeVars };
-            if (wiredVar?.ast && isValidSymbol(node.data.variable || 'x')) {
+
+            // Sliders are variable providers: wiring one into the block binds
+            // its variable (e.g. k = 9) instead of replacing the expression or
+            // overwriting the CAS variable with the slider's current value.
+            for (const srcNode of [inSrcNode, varSrcNode]) {
+              if (srcNode?.type === 'slider' && isValidSymbol(srcNode.data.variable)) {
+                localScope[srcNode.data.variable.trim()] = String(srcNode.data.value);
+              }
+            }
+            if (varSrcNode?.type !== 'slider' && wiredVar?.ast && isValidSymbol(node.data.variable || 'x')) {
               localScope[node.data.variable || 'x'] = astToInputString(wiredVar.ast);
             }
-            const baseSource = wiredIn?.ast || node.data.expr || '0';
+
+            const baseSource = inSrcNode?.type === 'slider'
+              ? (node.data.expr || '0')
+              : (wiredIn?.ast || node.data.expr || '0');
             const simplified = substituteAndSimplify(lib, baseSource, localScope, !!node.data.complex);
             const mode = node.data.mode || 'simplify';
             if (mode === 'diff') {
@@ -2243,7 +2259,7 @@ export default function App() {
 
   const renderNodeBody = (node) => {
     const res = evalResults.results[node.id] || {};
-    const inputCls = `w-full px-2 py-1 rounded text-xs font-mono outline-none border transition-colors ${
+    const inputCls = `min-w-0 px-2 py-1 rounded text-xs font-mono outline-none border transition-colors ${
       dark
         ? 'bg-[#0b0e14] border-slate-700/80 text-slate-100 focus:border-indigo-500'
         : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-indigo-500'
@@ -2257,7 +2273,7 @@ export default function App() {
             <input
               value={node.data.variable}
               onChange={(e) => updateNodeData(node.id, { variable: e.target.value })}
-              className={`${inputCls} w-14 text-center font-bold ${!validVar ? 'border-rose-500 text-rose-400' : ''}`}
+              className={`${inputCls} w-14 shrink-0 text-center font-bold ${!validVar ? 'border-rose-500 text-rose-400' : ''}`}
               title="Lowercase letters [a-z]+ only"
             />
             <span className="text-xs opacity-60">=</span>
@@ -2289,9 +2305,9 @@ export default function App() {
             className="w-full accent-emerald-500 cursor-pointer"
           />
           <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-            <label className="opacity-70">min<input type="number" value={node.data.min} onChange={(e) => updateNodeData(node.id, { min: Number(e.target.value) })} className={`${inputCls} mt-0.5 text-[10px]`} /></label>
-            <label className="opacity-70">max<input type="number" value={node.data.max} onChange={(e) => updateNodeData(node.id, { max: Number(e.target.value) })} className={`${inputCls} mt-0.5 text-[10px]`} /></label>
-            <label className="opacity-70">step<input type="number" value={node.data.step} onChange={(e) => updateNodeData(node.id, { step: Math.max(0.01, Number(e.target.value)) })} className={`${inputCls} mt-0.5 text-[10px]`} /></label>
+            <label className="opacity-70">min<input type="number" value={node.data.min} onChange={(e) => updateNodeData(node.id, { min: Number(e.target.value) })} className={`${inputCls} mt-0.5 w-full text-[10px]`} /></label>
+            <label className="opacity-70">max<input type="number" value={node.data.max} onChange={(e) => updateNodeData(node.id, { max: Number(e.target.value) })} className={`${inputCls} mt-0.5 w-full text-[10px]`} /></label>
+            <label className="opacity-70">step<input type="number" value={node.data.step} onChange={(e) => updateNodeData(node.id, { step: Math.max(0.01, Number(e.target.value)) })} className={`${inputCls} mt-0.5 w-full text-[10px]`} /></label>
           </div>
         </div>
       );
@@ -2305,7 +2321,7 @@ export default function App() {
               value={node.data.expr}
               onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
               placeholder="e.g. sin(x) + cos(2*x)/2"
-              className={inputCls}
+              className={`${inputCls} flex-1`}
             />
             <button
               onClick={() => updateNodeData(node.id, { complex: !node.data.complex })}
@@ -2361,7 +2377,7 @@ export default function App() {
             value={node.data.expr}
             onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
             placeholder="Expression (or wire 'in')"
-            className={inputCls}
+            className={`${inputCls} w-full`}
           />
           <div className={`p-2.5 rounded-lg min-h-[52px] flex flex-col items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
             {res.error ? (
@@ -2417,9 +2433,9 @@ export default function App() {
       return (
         <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
           <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-            <label className="opacity-70">var<input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} mt-0.5`} /></label>
-            <label className="opacity-70">center<input value={node.data.center} onChange={(e) => updateNodeData(node.id, { center: e.target.value })} className={`${inputCls} mt-0.5`} /></label>
-            <label className="opacity-70">order<input type="number" min={1} max={6} value={node.data.order} onChange={(e) => updateNodeData(node.id, { order: Number(e.target.value) })} className={`${inputCls} mt-0.5`} /></label>
+            <label className="opacity-70">var<input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} mt-0.5 w-full`} /></label>
+            <label className="opacity-70">center<input value={node.data.center} onChange={(e) => updateNodeData(node.id, { center: e.target.value })} className={`${inputCls} mt-0.5 w-full`} /></label>
+            <label className="opacity-70">order<input type="number" min={1} max={6} value={node.data.order} onChange={(e) => updateNodeData(node.id, { order: Number(e.target.value) })} className={`${inputCls} mt-0.5 w-full`} /></label>
           </div>
           <div className={`p-2.5 rounded-lg min-h-[58px] flex items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
             {res.empty ? (
@@ -2440,7 +2456,7 @@ export default function App() {
           <div className="flex items-center gap-2 text-xs">
             <input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} w-14 text-center`} />
             <span className="opacity-60">←</span>
-            <input value={node.data.value} onChange={(e) => updateNodeData(node.id, { value: e.target.value })} placeholder="value or wire" className={inputCls} />
+            <input value={node.data.value} onChange={(e) => updateNodeData(node.id, { value: e.target.value })} placeholder="value or wire" className={`${inputCls} flex-1`} />
           </div>
           <div className={`p-2.5 rounded-lg min-h-[52px] flex items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
             {res.empty ? <span className="text-[11px] opacity-45">Wire expr → in</span> : <KatexMath tex={res.latex} />}
@@ -2477,17 +2493,17 @@ export default function App() {
               value={node.data.expr}
               onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
               placeholder="Wired expr = 0, or type lhs = rhs"
-              className={inputCls}
+              className={`${inputCls} flex-1`}
             />
             <input
               value={node.data.variable}
               onChange={(e) => updateNodeData(node.id, { variable: e.target.value })}
-              className={`${inputCls} w-10 text-center`}
+              className={`${inputCls} w-14 shrink-0 text-center`}
               title="Solve for variable"
             />
             <button
               onClick={() => updateNodeData(node.id, { complex: !node.data.complex })}
-              className={`px-2 py-1 rounded text-[11px] font-bold border ${node.data.complex ? 'bg-purple-500/20 border-purple-500 text-purple-300' : 'border-slate-500/30 opacity-75'}`}
+              className={`px-2 py-1 shrink-0 rounded text-[11px] font-bold border ${node.data.complex ? 'bg-purple-500/20 border-purple-500 text-purple-300' : 'border-slate-500/30 opacity-75'}`}
             >
               {node.data.complex ? 'ℂ' : 'ℝ'}
             </button>
@@ -2498,10 +2514,10 @@ export default function App() {
             ) : res.roots && res.roots.length > 0 ? (
               res.roots.map((r, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                  <div className="overflow-x-auto">
+                  <div className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
                     <KatexMath tex={`${node.data.variable}_${i + 1} = ${r.latex}`} />
                   </div>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${r.exact ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono shrink-0 ${r.exact ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
                     {r.exact ? 'EXACT' : 'NUM'}
                   </span>
                 </div>
@@ -2629,7 +2645,7 @@ export default function App() {
             <textarea
               value={node.data.content}
               onChange={(e) => updateNodeData(node.id, { content: e.target.value })}
-              className={`${inputCls} flex-1 min-h-[100px] resize-none`}
+              className={`${inputCls} w-full flex-1 min-h-[100px] resize-none`}
             />
           ) : (
             <div className="flex-1 overflow-y-auto pr-1">
