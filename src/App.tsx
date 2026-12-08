@@ -1854,21 +1854,42 @@ export default function App() {
               };
             }
           } else if (node.type === 'solve') {
+            const inEdge = inEdges.find((e) => e.toPort === 'in');
             const wiredIn = getIn('in');
-            const eqInput = wiredIn?.ast
-              ? astToInputString(wiredIn.ast)
-              : (node.data.expr || 'x^2 - 4 = 0');
+            const wiredSrc = inEdge ? nodes.find((n) => n.id === inEdge.from) : null;
             const v = isValidSymbol(node.data.variable) ? node.data.variable : 'x';
-            const preSub = eqInput.includes('=')
+            const complex = !!node.data.complex;
+
+            // A slider wired into `eq` means "bind this slider's variable",
+            // not "replace the equation with the slider's current value".
+            const localScope = { ...scopeVars };
+            if (wiredSrc?.type === 'slider' && isValidSymbol(wiredSrc.data.variable)) {
+              localScope[wiredSrc.data.variable.trim()] = String(wiredSrc.data.value);
+            }
+
+            const typedEq = node.data.expr || 'x^2 - 4 = 0';
+            const eqInput = wiredSrc?.type === 'slider'
+              ? typedEq
+              : wiredIn?.ast
+                ? astToInputString(wiredIn.ast)
+                : typedEq;
+
+            // Substitute slider values into both sides, keeping the `=`, so
+            // `x^2 = k` is solved instead of left symbolic.
+            const eqResolved = Object.keys(localScope).length === 0
               ? eqInput
-              : astToInputString(substituteAndSimplify(lib, eqInput, scopeVars, !!node.data.complex));
-            const solved = solveEquation(lib, preSub, v, !!node.data.complex);
+              : eqInput
+                .split('=')
+                .map((side) => astToInputString(substituteAndSimplify(lib, side.trim() || '0', localScope, complex)))
+                .join(' = ');
+
+            const solved = solveEquation(lib, eqResolved, v, complex);
             results[id] = {
               ast: solved.roots[0]?.ast || null,
               latex: solved.canonicalLatex,
               roots: solved.roots,
               steps: solved.steps,
-              scope: scopeVars,
+              scope: localScope,
             };
           } else if (node.type === 'plot') {
             const exprInputs = getAllIn('exprs').filter((x) => x.ast);
