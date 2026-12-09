@@ -2474,8 +2474,8 @@ export default function App() {
           ) : p ? (
             ['re', 'im', 'abs', 'conj'].map((k) => (
               <div key={k} className={`flex items-center justify-between px-2 py-1 rounded ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
-                <span className="text-[10px] font-mono uppercase opacity-60">{k}</span>
-                <div className="overflow-x-auto max-w-[190px]"><KatexMath tex={p[k]?.latex} /></div>
+                <span className="text-[10px] font-mono uppercase opacity-60 shrink-0">{k}</span>
+                <div className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden text-right pr-1"><KatexMath tex={p[k]?.latex} /></div>
               </div>
             ))
           ) : (
@@ -2610,7 +2610,7 @@ export default function App() {
                   {target.steps.map((s, i) => (
                     <div key={i} className={`p-1.5 rounded border ${dark ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}>
                       <div className="text-[10px] opacity-60 mb-1">{i + 1}. {s.title}</div>
-                      <div className="overflow-x-auto"><KatexMath tex={s.latex} /></div>
+                      <div className="overflow-x-auto overflow-y-hidden"><KatexMath tex={s.latex} /></div>
                     </div>
                   ))}
                 </div>
@@ -3339,7 +3339,7 @@ export default function App() {
                     selectedRes.steps.map((s, i) => (
                       <div key={i} className={`p-2.5 rounded-xl border ${dark ? 'bg-[#0b0e14] border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                         <div className="text-[10px] opacity-60 mb-1">{i + 1}. {s.title}</div>
-                        <div className="overflow-x-auto"><KatexMath tex={s.latex} /></div>
+                        <div className="overflow-x-auto overflow-y-hidden"><KatexMath tex={s.latex} /></div>
                       </div>
                     ))
                   ) : (
