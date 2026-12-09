@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 let katexModuleCache = null;
 let katexLoadPromise = null;
 
-function ensureKatexLoaded() {
+export function ensureKatexLoaded() {
   if (katexModuleCache) return Promise.resolve(katexModuleCache);
   if (!katexLoadPromise) {
     if (typeof document !== 'undefined' && !document.getElementById('katex-cdn-css')) {

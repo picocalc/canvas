@@ -17,7 +17,7 @@ import { evalNumeric, evalComplex } from './math/evaluators';
 import { solveEquation } from './math/solver';
 import { getTemplate } from './templates';
 import { wouldCreateCycle, topoSort, autoArrangeDAG } from './graph';
-import { KatexMath } from './components/KatexMath';
+import { ensureKatexLoaded, KatexMath } from './components/KatexMath';
 import { AstTreeNode } from './components/AstTreeNode';
 import { RichNoteRenderer } from './components/RichNoteRenderer';
 import { InteractivePlotCanvas } from './components/InteractivePlotCanvas';
