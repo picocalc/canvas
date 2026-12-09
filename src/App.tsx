@@ -56,8 +56,8 @@ const NODE_META = {
     accent: '#818cf8',
     defaultSize: { w: 320, h: 250 },
     inputs: [
-      { id: 'in', label: 'expr', type: 'expr' },
-      { id: 'var', label: 'var', type: 'num' },
+      { id: 'in', label: 'expr', type: 'expr', accepts: ['expr'] },
+      { id: 'var', label: 'var', type: 'num', accepts: ['num'] },
     ],
     outputs: [{ id: 'out', label: 'out', type: 'expr' }],
   },
@@ -133,7 +133,8 @@ const NODE_META = {
   },
 };
 
-function isPortCompatible(outType, inType) {
+function isPortCompatible(outType, inType, accepts) {
+  if (accepts && !accepts.includes(outType)) return false;
   if (inType === 'any' || outType === 'any') return true;
   if (outType === inType) return true;
   if (outType === 'num' && inType === 'expr') return true;
@@ -1835,11 +1836,24 @@ export default function App() {
           } else if (node.type === 'subst') {
             const wiredIn = getIn('in');
             const wiredVal = getIn('val');
+            const valEdge = inEdges.find((e) => e.toPort === 'val');
+            const valSrcNode = valEdge ? nodes.find((n) => n.id === valEdge.from) : null;
+            const sliderVar = valSrcNode?.type === 'slider' && isValidSymbol(valSrcNode.data.variable)
+              ? valSrcNode.data.variable.trim()
+              : null;
+            const valPiped = !!valSrcNode && !!wiredVal?.ast;
+            const valPipedText = valPiped
+              ? (valSrcNode.type === 'slider' ? String(valSrcNode.data.value) : (wiredVal.text || astToInputString(wiredVal.ast)))
+              : null;
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars };
+              results[id] = { empty: true, scope: scopeVars, valPiped, valPipedText, pipedVariable: sliderVar };
             } else {
-              const v = isValidSymbol(node.data.variable) ? node.data.variable : 'x';
-              const rep = wiredVal?.ast ? astToInputString(wiredVal.ast) : (node.data.value || '0');
+              const v = sliderVar || (isValidSymbol(node.data.variable) ? node.data.variable : 'x');
+              const rep = sliderVar
+                ? String(valSrcNode.data.value)
+                : wiredVal?.ast
+                  ? astToInputString(wiredVal.ast)
+                  : (node.data.value || '0');
               const ast = substituteAndSimplify(lib, wiredIn.ast, { ...scopeVars, [v]: rep }, false);
               results[id] = {
                 ast,
@@ -1848,6 +1862,9 @@ export default function App() {
                 numeric: evalNumeric(ast, {}),
                 steps: [{ title: `Substitute ${v} = ${rep}`, latex: astToLatex(ast) }],
                 scope: scopeVars,
+                valPiped,
+                valPipedText,
+                pipedVariable: sliderVar,
               };
             }
           } else if (node.type === 'reim') {
@@ -2073,7 +2090,7 @@ export default function App() {
   const handlePortPointerUp = (e, nodeId, port, isOutput) => {
     e.stopPropagation();
     if (!wiring || isOutput) return;
-    if (!isPortCompatible(wiring.fromType, port.type)) {
+    if (!isPortCompatible(wiring.fromType, port.type, port.accepts)) {
       setToast({ type: 'error', text: `Incompatible ports: ${wiring.fromType} → ${port.type}` });
       setWiring(null);
       return;
@@ -2470,9 +2487,27 @@ export default function App() {
       return (
         <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-2 text-xs">
-            <input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} w-14 text-center`} />
+            {res.pipedVariable ? (
+              <input
+                disabled
+                value={res.pipedVariable}
+                className={`${inputCls} w-14 shrink-0 text-center cursor-not-allowed`}
+                title="Variable is set by the wired slider. Disconnect the wire to edit."
+              />
+            ) : (
+              <input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} w-14 shrink-0 text-center`} />
+            )}
             <span className="opacity-60">←</span>
-            <input value={node.data.value} onChange={(e) => updateNodeData(node.id, { value: e.target.value })} placeholder="value or wire" className={`${inputCls} flex-1`} />
+            {res.valPiped ? (
+              <input
+                disabled
+                value={res.valPipedText || ''}
+                className={`${inputCls} flex-1 cursor-not-allowed`}
+                title="Value is piped from the connected node. Disconnect the wire to edit."
+              />
+            ) : (
+              <input value={node.data.value} onChange={(e) => updateNodeData(node.id, { value: e.target.value })} placeholder="value or wire" className={`${inputCls} flex-1`} />
+            )}
           </div>
           <div className={`p-2.5 rounded-lg min-h-[52px] flex items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
             {res.empty ? <span className="text-[11px] opacity-45">Wire expr → in</span> : <KatexMath tex={res.latex} />}
