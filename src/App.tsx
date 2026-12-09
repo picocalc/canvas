@@ -1790,13 +1790,15 @@ export default function App() {
               ? (node.data.expr || '0')
               : (wiredIn?.ast || node.data.expr || '0');
             const simplified = substituteAndSimplify(lib, baseSource, localScope, !!node.data.complex);
+            const piped = !!inSrcNode && inSrcNode.type !== 'slider' && !!wiredIn?.ast;
+            const pipedText = piped ? (wiredIn.text || astToInputString(wiredIn.ast)) : null;
             const mode = node.data.mode || 'simplify';
             if (mode === 'diff') {
               const d = differentiateExpr(lib, simplified, node.data.variable || 'x', node.data.order || 1, !!node.data.complex);
-              results[id] = { ...d, numeric: evalNumeric(d.ast, {}), scope: localScope };
+              results[id] = { ...d, numeric: evalNumeric(d.ast, {}), scope: localScope, piped, pipedText };
             } else if (mode === 'taylor') {
               const t = taylorExpandExpr(lib, simplified, node.data.variable || 'x', node.data.center || '0', node.data.order || 3, !!node.data.complex);
-              results[id] = { ...t, numeric: evalNumeric(t.ast, {}), scope: localScope };
+              results[id] = { ...t, numeric: evalNumeric(t.ast, {}), scope: localScope, piped, pipedText };
             } else {
               results[id] = {
                 ast: simplified,
@@ -1806,6 +1808,8 @@ export default function App() {
                 complex: evalComplex(simplified, {}),
                 steps: [{ title: 'Canonical simplification', latex: astToLatex(simplified) }],
                 scope: localScope,
+                piped,
+                pipedText,
               };
             }
           } else if (node.type === 'diff') {
@@ -1900,12 +1904,15 @@ export default function App() {
                 .join(' = ');
 
             const solved = solveEquation(lib, eqResolved, v, complex);
+            const piped = !!wiredSrc && wiredSrc.type !== 'slider' && !!wiredIn?.ast;
             results[id] = {
               ast: solved.roots[0]?.ast || null,
               latex: solved.canonicalLatex,
               roots: solved.roots,
               steps: solved.steps,
               scope: localScope,
+              piped,
+              pipedText: piped ? (wiredIn.text || astToInputString(wiredIn.ast)) : null,
             };
           } else if (node.type === 'plot') {
             const exprInputs = getAllIn('exprs').filter((x) => x.ast);
@@ -2373,12 +2380,21 @@ export default function App() {
               />
             )}
           </div>
-          <input
-            value={node.data.expr}
-            onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
-            placeholder="Expression (or wire 'in')"
-            className={`${inputCls} w-full`}
-          />
+          {res.piped ? (
+            <input
+              disabled
+              value={res.pipedText || ''}
+              className={`${inputCls} w-full cursor-not-allowed`}
+              title="Piped from the connected expression. Disconnect the wire to edit."
+            />
+          ) : (
+            <input
+              value={node.data.expr}
+              onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
+              placeholder="Expression, or wire into 'in'"
+              className={`${inputCls} w-full`}
+            />
+          )}
           <div className={`p-2.5 rounded-lg min-h-[52px] flex flex-col items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
             {res.error ? (
               <span className="text-[11px] text-rose-400">{res.error}</span>
@@ -2489,12 +2505,21 @@ export default function App() {
       return (
         <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-1.5">
-            <input
-              value={node.data.expr}
-              onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
-              placeholder="Wired expr = 0, or type lhs = rhs"
-              className={`${inputCls} flex-1`}
-            />
+            {res.piped ? (
+              <input
+                disabled
+                value={res.pipedText && res.pipedText.includes('=') ? res.pipedText : `${res.pipedText || 'piped expression'} = 0`}
+                className={`${inputCls} flex-1 cursor-not-allowed`}
+                title="Piped from the connected expression. Disconnect the wire to edit."
+              />
+            ) : (
+              <input
+                value={node.data.expr}
+                onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
+                placeholder="Type lhs = rhs, or wire an expression"
+                className={`${inputCls} flex-1`}
+              />
+            )}
             <input
               value={node.data.variable}
               onChange={(e) => updateNodeData(node.id, { variable: e.target.value })}
