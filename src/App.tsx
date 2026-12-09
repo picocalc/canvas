@@ -65,7 +65,7 @@ const NODE_META = {
     label: 'Differentiate',
     accent: '#38bdf8',
     defaultSize: { w: 290, h: 195 },
-    inputs: [{ id: 'in', label: 'f(x)', type: 'expr' }],
+    inputs: [{ id: 'in', label: 'f(x)', type: 'expr', accepts: ['expr'] }],
     outputs: [{ id: 'out', label: "f'(x)", type: 'expr' }],
   },
   taylor: {
@@ -73,7 +73,7 @@ const NODE_META = {
     accent: '#f59e0b',
     defaultSize: { w: 310, h: 225 },
     inputs: [
-      { id: 'in', label: 'f(x)', type: 'expr' },
+      { id: 'in', label: 'f(x)', type: 'expr', accepts: ['expr'] },
       { id: 'center', label: 'center', type: 'num' },
     ],
     outputs: [{ id: 'out', label: 'T(x)', type: 'expr' }],
@@ -83,7 +83,7 @@ const NODE_META = {
     accent: '#ec4899',
     defaultSize: { w: 290, h: 190 },
     inputs: [
-      { id: 'in', label: 'expr', type: 'expr' },
+      { id: 'in', label: 'expr', type: 'expr', accepts: ['expr'] },
       { id: 'val', label: 'val', type: 'num' },
     ],
     outputs: [{ id: 'out', label: 'out', type: 'expr' }],
@@ -92,7 +92,7 @@ const NODE_META = {
     label: 'Re / Im Split',
     accent: '#a855f7',
     defaultSize: { w: 290, h: 235 },
-    inputs: [{ id: 'in', label: 'z', type: 'expr' }],
+    inputs: [{ id: 'in', label: 'z', type: 'expr', accepts: ['expr'] }],
     outputs: [
       { id: 're', label: 'Re', type: 'expr' },
       { id: 'im', label: 'Im', type: 'expr' },
@@ -1825,13 +1825,19 @@ export default function App() {
           } else if (node.type === 'taylor') {
             const wiredIn = getIn('in');
             const wiredCenter = getIn('center');
+            const centerEdge = inEdges.find((e) => e.toPort === 'center');
+            const centerSrcNode = centerEdge ? nodes.find((n) => n.id === centerEdge.from) : null;
+            const centerPiped = !!centerSrcNode && !!wiredCenter?.ast;
+            const centerPipedText = centerPiped
+              ? (centerSrcNode.type === 'slider' ? String(centerSrcNode.data.value) : (wiredCenter.text || astToInputString(wiredCenter.ast)))
+              : null;
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars };
+              results[id] = { empty: true, scope: scopeVars, centerPiped, centerPipedText };
             } else {
               const v = isValidSymbol(node.data.variable) ? node.data.variable : 'x';
               const cStr = wiredCenter?.ast ? astToInputString(wiredCenter.ast) : (node.data.center || '0');
               const t = taylorExpandExpr(lib, wiredIn.ast, v, cStr, node.data.order || 3, false);
-              results[id] = { ...t, label: `T_${node.data.order || 3}(${v})`, scope: scopeVars };
+              results[id] = { ...t, label: `T_${node.data.order || 3}(${v})`, scope: scopeVars, centerPiped, centerPipedText };
             }
           } else if (node.type === 'subst') {
             const wiredIn = getIn('in');
@@ -2091,7 +2097,8 @@ export default function App() {
     e.stopPropagation();
     if (!wiring || isOutput) return;
     if (!isPortCompatible(wiring.fromType, port.type, port.accepts)) {
-      setToast({ type: 'error', text: `Incompatible ports: ${wiring.fromType} → ${port.type}` });
+      const want = port.accepts ? port.accepts.join(' / ') : port.type;
+      setToast({ type: 'error', text: `This input needs ${want}, but the wire carries ${wiring.fromType}` });
       setWiring(null);
       return;
     }
@@ -2467,7 +2474,16 @@ export default function App() {
         <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
           <div className="grid grid-cols-3 gap-1.5 text-[10px]">
             <label className="opacity-70">var<input value={node.data.variable} onChange={(e) => updateNodeData(node.id, { variable: e.target.value })} className={`${inputCls} mt-0.5 w-full`} /></label>
-            <label className="opacity-70">center<input value={node.data.center} onChange={(e) => updateNodeData(node.id, { center: e.target.value })} className={`${inputCls} mt-0.5 w-full`} /></label>
+            <label className="opacity-70">center{res.centerPiped ? (
+              <input
+                disabled
+                value={res.centerPipedText || ''}
+                className={`${inputCls} mt-0.5 w-full cursor-not-allowed`}
+                title="Center is piped from the connected node. Disconnect the wire to edit."
+              />
+            ) : (
+              <input value={node.data.center} onChange={(e) => updateNodeData(node.id, { center: e.target.value })} className={`${inputCls} mt-0.5 w-full`} />
+            )}</label>
             <label className="opacity-70">order<input type="number" min={1} max={6} value={node.data.order} onChange={(e) => updateNodeData(node.id, { order: Number(e.target.value) })} className={`${inputCls} mt-0.5 w-full`} /></label>
           </div>
           <div className={`p-2.5 rounded-lg min-h-[58px] flex items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
