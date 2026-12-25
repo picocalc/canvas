@@ -37,16 +37,6 @@ export const NODE_META = {
     inputs: [],
     outputs: [{ id: 'out', label: 'expr', type: 'expr' }],
   },
-  cas: {
-    label: 'CAS Block',
-    accent: '#818cf8',
-    defaultSize: { w: 320, h: 250 },
-    inputs: [
-      { id: 'in', label: 'expr', type: 'expr', accepts: ['expr'] },
-      { id: 'var', label: 'var', type: 'num', accepts: ['num'] },
-    ],
-    outputs: [{ id: 'out', label: 'out', type: 'expr' }],
-  },
   diff: {
     label: 'Differentiate',
     accent: '#38bdf8',

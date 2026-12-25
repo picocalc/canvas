@@ -17,8 +17,8 @@ export function getTemplate(name) {
           data: { variable: 'b', value: 1, min: -5, max: 5, step: 0.5, playing: false },
         },
         {
-          id: 'cas_z', type: 'cas', x: 410, y: 90, w: 320, h: 210,
-          data: { expr: '(a + b*i)^2 / (1 - i)', complex: true, mode: 'simplify', variable: 'x', order: 1, center: '0' },
+          id: 'expr_z', type: 'expr', x: 410, y: 90, w: 280, h: 162,
+          data: { expr: '(a + b*i)^2 / (1 - i)', complex: true },
         },
         {
           id: 'reim_1', type: 'reim', x: 770, y: 90, w: 300, h: 235,
@@ -34,12 +34,12 @@ export function getTemplate(name) {
         },
       ],
       edges: [
-        { id: 'e_c1', from: 'cas_z', fromPort: 'out', to: 'reim_1', toPort: 'in' },
-        { id: 'e_c2', from: 'cas_z', fromPort: 'out', to: 'plot_c', toPort: 'exprs' },
+        { id: 'e_c1', from: 'expr_z', fromPort: 'out', to: 'reim_1', toPort: 'in' },
+        { id: 'e_c2', from: 'expr_z', fromPort: 'out', to: 'plot_c', toPort: 'exprs' },
         { id: 'e_c3', from: 'solve_c', fromPort: 'roots', to: 'plot_c', toPort: 'roots' },
       ],
       annotations: [
-        { id: 'ann_c1', from: 'sl_a', to: 'cas_z', label: 'live scope a, b' },
+        { id: 'ann_c1', from: 'sl_a', to: 'expr_z', label: 'live scope a, b' },
       ],
     };
   }
@@ -84,8 +84,8 @@ export function getTemplate(name) {
         data: { variable: 'xo', value: 1, min: -4, max: 4, step: 0.25, playing: false },
       },
       {
-        id: 'cas_f', type: 'cas', x: 355, y: 150, w: 310, h: 225,
-        data: { expr: 'x^2 - a*x + 2', complex: false, mode: 'simplify', variable: 'x', order: 1, center: '0' },
+        id: 'expr_f', type: 'expr', x: 355, y: 150, w: 280, h: 162,
+        data: { expr: 'x^2 - a*x + 2', complex: false },
       },
       {
         id: 'diff_1', type: 'diff', x: 750, y: 90, w: 310, h: 190,
@@ -109,11 +109,11 @@ export function getTemplate(name) {
       },
     ],
     edges: [
-      { id: 'e1', from: 'cas_f', fromPort: 'out', to: 'diff_1', toPort: 'in' },
-      { id: 'e2', from: 'cas_f', fromPort: 'out', to: 'taylor_1', toPort: 'in' },
+      { id: 'e1', from: 'expr_f', fromPort: 'out', to: 'diff_1', toPort: 'in' },
+      { id: 'e2', from: 'expr_f', fromPort: 'out', to: 'taylor_1', toPort: 'in' },
       { id: 'e3', from: 'sl_xo', fromPort: 'out', to: 'taylor_1', toPort: 'center' },
-      { id: 'e4', from: 'cas_f', fromPort: 'out', to: 'solve_1', toPort: 'in' },
-      { id: 'e5', from: 'cas_f', fromPort: 'out', to: 'plot_1', toPort: 'exprs' },
+      { id: 'e4', from: 'expr_f', fromPort: 'out', to: 'solve_1', toPort: 'in' },
+      { id: 'e5', from: 'expr_f', fromPort: 'out', to: 'plot_1', toPort: 'exprs' },
       { id: 'e6', from: 'diff_1', fromPort: 'out', to: 'plot_1', toPort: 'exprs' },
       { id: 'e7', from: 'taylor_1', fromPort: 'out', to: 'plot_1', toPort: 'exprs' },
       { id: 'e8', from: 'solve_1', fromPort: 'roots', to: 'plot_1', toPort: 'roots' },

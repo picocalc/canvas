@@ -216,53 +216,6 @@ export default function App() {
               complex: evalComplex(ast, {}),
               scope: scopeVars,
             };
-          } else if (node.type === 'cas') {
-            const wiredIn = getIn('in');
-            const wiredVar = getIn('var');
-            const inSrc = inEdges.find((e) => e.toPort === 'in');
-            const varSrc = inEdges.find((e) => e.toPort === 'var');
-            const inSrcNode = inSrc ? nodes.find((n) => n.id === inSrc.from) : null;
-            const varSrcNode = varSrc ? nodes.find((n) => n.id === varSrc.from) : null;
-            const localScope = { ...scopeVars };
-
-            // Sliders are variable providers: wiring one into the block binds
-            // its variable (e.g. k = 9) instead of replacing the expression or
-            // overwriting the CAS variable with the slider's current value.
-            for (const srcNode of [inSrcNode, varSrcNode]) {
-              if (srcNode?.type === 'slider' && isValidSymbol(srcNode.data.variable)) {
-                localScope[srcNode.data.variable.trim()] = String(srcNode.data.value);
-              }
-            }
-            if (varSrcNode?.type !== 'slider' && wiredVar?.ast && isValidSymbol(node.data.variable || 'x')) {
-              localScope[node.data.variable || 'x'] = astToInputString(wiredVar.ast);
-            }
-
-            const baseSource = inSrcNode?.type === 'slider'
-              ? (node.data.expr || '0')
-              : (wiredIn?.ast || node.data.expr || '0');
-            const simplified = substituteAndSimplify(lib, baseSource, localScope, !!node.data.complex);
-            const piped = !!inSrcNode && inSrcNode.type !== 'slider' && !!wiredIn?.ast;
-            const pipedText = piped ? (wiredIn.text || astToInputString(wiredIn.ast)) : null;
-            const mode = node.data.mode || 'simplify';
-            if (mode === 'diff') {
-              const d = differentiateExpr(lib, simplified, node.data.variable || 'x', node.data.order || 1, !!node.data.complex);
-              results[id] = { ...d, numeric: evalNumeric(d.ast, {}), scope: localScope, piped, pipedText };
-            } else if (mode === 'taylor') {
-              const t = taylorExpandExpr(lib, simplified, node.data.variable || 'x', node.data.center || '0', node.data.order || 3, !!node.data.complex);
-              results[id] = { ...t, numeric: evalNumeric(t.ast, {}), scope: localScope, piped, pipedText };
-            } else {
-              results[id] = {
-                ast: simplified,
-                latex: astToLatex(simplified),
-                text: lib.printNode(simplified),
-                numeric: evalNumeric(simplified, {}),
-                complex: evalComplex(simplified, {}),
-                steps: [{ title: 'Canonical simplification', latex: astToLatex(simplified) }],
-                scope: localScope,
-                piped,
-                pipedText,
-              };
-            }
           } else if (node.type === 'diff') {
             const wiredIn = getIn('in');
             if (!wiredIn?.ast) {
@@ -574,7 +527,6 @@ export default function App() {
     const defaults = {
       slider: { variable: 'k', value: 2, min: -10, max: 10, step: 0.5, playing: false },
       expr: { expr: 'x^2 + 1', complex: false },
-      cas: { expr: 'sin(x) + x^2', complex: false, mode: 'simplify', variable: 'x', order: 1, center: '0' },
       diff: { variable: 'x', order: 1 },
       taylor: { variable: 'x', center: '0', order: 3 },
       subst: { variable: 'x', value: '2' },
@@ -697,7 +649,7 @@ export default function App() {
           const convertedEdges = [];
           let x = 80;
           let y = 100;
-          let prevCasId = null;
+          let prevNodeId = null;
           parsed.cells.forEach((cell, idx) => {
             const t = (cell.type || '').toLowerCase();
             const id = uid(t || 'cell');
@@ -707,13 +659,13 @@ export default function App() {
               convertedNodes.push({ id, type: 'slider', x, y, w: 260, h: 155, data: { variable: cell.name || cell.variable || 'a', value: Number(cell.value ?? 1), min: Number(cell.min ?? -5), max: Number(cell.max ?? 5), step: Number(cell.step ?? 0.5), playing: false } });
             } else if (t === 'solve') {
               convertedNodes.push({ id, type: 'solve', x, y, w: 320, h: 220, data: { expr: cell.expr || cell.expression || '', variable: cell.variable || 'x', complex: !!cell.complex } });
-              if (prevCasId && !cell.expr) convertedEdges.push({ id: uid('e'), from: prevCasId, fromPort: 'out', to: id, toPort: 'in' });
+              if (prevNodeId && !cell.expr) convertedEdges.push({ id: uid('e'), from: prevNodeId, fromPort: 'out', to: id, toPort: 'in' });
             } else if (t === 'plot') {
               convertedNodes.push({ id, type: 'plot', x, y, w: 450, h: 360, data: { mode: cell.mode === 'argand' ? 'argand' : 'cartesian', showTangent: false, tangentX: 0 } });
-              if (prevCasId) convertedEdges.push({ id: uid('e'), from: prevCasId, fromPort: 'out', to: id, toPort: 'exprs' });
+              if (prevNodeId) convertedEdges.push({ id: uid('e'), from: prevNodeId, fromPort: 'out', to: id, toPort: 'exprs' });
             } else {
-              convertedNodes.push({ id, type: 'cas', x, y, w: 320, h: 210, data: { expr: cell.expr || cell.expression || 'x^2', complex: !!cell.complex, mode: 'simplify', variable: 'x', order: 1, center: '0' } });
-              prevCasId = id;
+              convertedNodes.push({ id, type: 'expr', x, y, w: 280, h: 162, data: { expr: cell.expr || cell.expression || 'x^2', complex: !!cell.complex } });
+              prevNodeId = id;
             }
             x += 360;
             if ((idx + 1) % 3 === 0) { x = 80; y += 300; }
@@ -817,68 +769,6 @@ export default function App() {
               <span className="text-[11px] text-rose-400">{res.error}</span>
             ) : (
               <KatexMath tex={res.latex} />
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    if (node.type === 'cas') {
-      return (
-        <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="flex items-center gap-1.5">
-            <select
-              value={node.data.mode || 'simplify'}
-              onChange={(e) => updateNodeData(node.id, { mode: e.target.value })}
-              className={`${inputCls} w-28`}
-            >
-              <option value="simplify">Simplify</option>
-              <option value="diff">Diff</option>
-              <option value="taylor">Taylor</option>
-            </select>
-            <button
-              onClick={() => updateNodeData(node.id, { complex: !node.data.complex })}
-              className={`px-2 py-1 rounded text-[11px] font-bold border ${node.data.complex ? 'bg-purple-500/20 border-purple-500 text-purple-300' : 'border-slate-500/30 opacity-75'}`}
-            >
-              {node.data.complex ? 'ℂ' : 'ℝ'}
-            </button>
-            {(node.data.mode === 'diff' || node.data.mode === 'taylor') && (
-              <input
-                type="number"
-                min={1}
-                max={6}
-                value={node.data.order || 1}
-                onChange={(e) => updateNodeData(node.id, { order: Number(e.target.value) })}
-                className={`${inputCls} w-12 text-center`}
-                title="Order"
-              />
-            )}
-          </div>
-          {res.piped ? (
-            <input
-              disabled
-              value={res.pipedText || ''}
-              className={`${inputCls} w-full cursor-not-allowed`}
-              title="Piped from the connected expression. Disconnect the wire to edit."
-            />
-          ) : (
-            <input
-              value={node.data.expr}
-              onChange={(e) => updateNodeData(node.id, { expr: e.target.value })}
-              placeholder="Expression, or wire into 'in'"
-              className={`${inputCls} w-full`}
-            />
-          )}
-          <div className={`p-2.5 rounded-lg min-h-[52px] flex flex-col items-center justify-center overflow-x-auto ${dark ? 'bg-[#0b0e14]' : 'bg-slate-50'}`}>
-            {res.error ? (
-              <span className="text-[11px] text-rose-400">{res.error}</span>
-            ) : (
-              <>
-                <KatexMath tex={res.latex} />
-                {Number.isFinite(res.numeric) && (
-                  <span className="text-[10px] font-mono opacity-55 mt-1">≈ {Number(res.numeric.toFixed(6))}</span>
-                )}
-              </>
             )}
           </div>
         </div>
