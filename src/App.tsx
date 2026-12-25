@@ -469,22 +469,39 @@ export default function App() {
     };
   }, []);
 
-  const handleCanvasWheel = (e) => {
+  const handleCanvasWheel = useCallback((e) => {
+    const canvas = canvasWrapRef.current;
+    if (!canvas) return;
+    if (e.target instanceof Element && e.target.closest('[data-wheel-local]')) return;
+    let el = e.target instanceof Element ? e.target : null;
+    while (el && el !== canvas) {
+      if (el instanceof HTMLElement) {
+        const { overflowY } = window.getComputedStyle(el);
+        if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight) {
+          return;
+        }
+      }
+      el = el.parentElement;
+    }
     e.preventDefault();
-    const rect = canvasWrapRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const rect = canvas.getBoundingClientRect();
     const factor = e.deltaY < 0 ? 1.1 : 0.91;
-    const nextZoom = Math.max(0.2, Math.min(2.5, vp.zoom * factor));
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const wx = (mx - vp.x) / vp.zoom;
-    const wy = (my - vp.y) / vp.zoom;
-    setVp({
-      zoom: nextZoom,
-      x: mx - wx * nextZoom,
-      y: my - wy * nextZoom,
+    setVp((prev) => {
+      const nextZoom = Math.max(0.2, Math.min(2.5, prev.zoom * factor));
+      const wx = (mx - prev.x) / prev.zoom;
+      const wy = (my - prev.y) / prev.zoom;
+      return { zoom: nextZoom, x: mx - wx * nextZoom, y: my - wy * nextZoom };
     });
-  };
+  }, []);
+
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    el.addEventListener('wheel', handleCanvasWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleCanvasWheel);
+  }, [handleCanvasWheel]);
 
   const handlePortPointerDown = (e, nodeId, port, isOutput) => {
     e.stopPropagation();
@@ -1288,7 +1305,6 @@ export default function App() {
           onPointerDown={handleCanvasPointerDown}
           onPointerMove={handleCanvasPointerMove}
           onPointerUp={handleCanvasPointerUp}
-          onWheel={handleCanvasWheel}
           onDoubleClick={(e) => {
             const pt = screenToWorld(e.clientX, e.clientY);
             setQuickAdd({ sx: e.clientX, sy: e.clientY, wx: pt.x, wy: pt.y });

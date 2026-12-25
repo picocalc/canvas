@@ -220,7 +220,7 @@ export function InteractivePlotCanvas({ exprItems, rootItems, mode, dark }) {
   };
 
   return (
-    <div className="relative w-full h-full flex flex-col">
+    <div className="relative w-full h-full flex flex-col" data-wheel-local>
       <div className="relative flex-1 min-h-[160px] rounded-lg overflow-hidden border border-slate-500/20">
         <canvas
           ref={canvasRef}
