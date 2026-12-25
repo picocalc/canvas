@@ -42,7 +42,6 @@ export default function App() {
   // Graph settings
   const [settings, setSettings] = useState({
     allowCycles: false,
-    scopeMode: 'hybrid', // 'hybrid' | 'explicit'
   });
 
   // Dynamic nanoalgebra loader
@@ -155,15 +154,7 @@ export default function App() {
   const evalResults = useMemo(() => {
     const results = {};
     const lib = libState.lib;
-    if (!lib) return { results, globalScope: {} };
-
-    // Build global scope from sliders (for Hybrid mode)
-    const globalScope = {};
-    nodes.forEach((n) => {
-      if (n.type === 'slider' && isValidSymbol(n.data.variable)) {
-        globalScope[n.data.variable.trim()] = String(n.data.value);
-      }
-    });
+    if (!lib) return { results };
 
     const order = topoSort(nodes, edges);
     const passes = settings.allowCycles ? 2 : 1;
@@ -192,8 +183,6 @@ export default function App() {
             })
             .filter(Boolean);
 
-        const scopeVars = settings.scopeMode === 'hybrid' ? { ...globalScope } : {};
-
         try {
           if (node.type === 'slider') {
             const valStr = String(node.data.value);
@@ -204,26 +193,36 @@ export default function App() {
               text: lib.printNode(ast),
               numeric: Number(node.data.value),
               label: `${node.data.variable} = ${valStr}`,
-              scope: scopeVars,
+              scope: isValidSymbol(node.data.variable)
+                ? { [node.data.variable.trim()]: valStr }
+                : {},
             };
           } else if (node.type === 'expr') {
-            const ast = substituteAndSimplify(lib, node.data.expr || '0', scopeVars, !!node.data.complex);
+            const localScope = {};
+            for (const edge of inEdges) {
+              if (edge.toPort !== 'vars') continue;
+              const src = nodes.find((n) => n.id === edge.from);
+              if (src?.type === 'slider' && isValidSymbol(src.data.variable)) {
+                localScope[src.data.variable.trim()] = String(src.data.value);
+              }
+            }
+            const ast = substituteAndSimplify(lib, node.data.expr || '0', localScope, !!node.data.complex);
             results[id] = {
               ast,
               latex: astToLatex(ast),
               text: lib.printNode(ast),
               numeric: evalNumeric(ast, {}),
               complex: evalComplex(ast, {}),
-              scope: scopeVars,
+              scope: localScope,
             };
           } else if (node.type === 'diff') {
             const wiredIn = getIn('in');
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars };
+              results[id] = { empty: true, scope: {} };
             } else {
               const v = isValidSymbol(node.data.variable) ? node.data.variable : 'x';
               const d = differentiateExpr(lib, wiredIn.ast, v, node.data.order || 1, false);
-              results[id] = { ...d, label: `d/d${v}`, scope: scopeVars };
+              results[id] = { ...d, label: `d/d${v}`, scope: {} };
             }
           } else if (node.type === 'taylor') {
             const wiredIn = getIn('in');
@@ -235,12 +234,12 @@ export default function App() {
               ? (centerSrcNode.type === 'slider' ? String(centerSrcNode.data.value) : (wiredCenter.text || astToInputString(wiredCenter.ast)))
               : null;
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars, centerPiped, centerPipedText };
+              results[id] = { empty: true, scope: {}, centerPiped, centerPipedText };
             } else {
               const v = isValidSymbol(node.data.variable) ? node.data.variable : 'x';
               const cStr = wiredCenter?.ast ? astToInputString(wiredCenter.ast) : (node.data.center || '0');
               const t = taylorExpandExpr(lib, wiredIn.ast, v, cStr, node.data.order || 3, false);
-              results[id] = { ...t, label: `T_${node.data.order || 3}(${v})`, scope: scopeVars, centerPiped, centerPipedText };
+              results[id] = { ...t, label: `T_${node.data.order || 3}(${v})`, scope: {}, centerPiped, centerPipedText };
             }
           } else if (node.type === 'subst') {
             const wiredIn = getIn('in');
@@ -255,7 +254,7 @@ export default function App() {
               ? (valSrcNode.type === 'slider' ? String(valSrcNode.data.value) : (wiredVal.text || astToInputString(wiredVal.ast)))
               : null;
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars, valPiped, valPipedText, pipedVariable: sliderVar };
+              results[id] = { empty: true, scope: {}, valPiped, valPipedText, pipedVariable: sliderVar };
             } else {
               const v = sliderVar || (isValidSymbol(node.data.variable) ? node.data.variable : 'x');
               const rep = sliderVar
@@ -263,14 +262,14 @@ export default function App() {
                 : wiredVal?.ast
                   ? astToInputString(wiredVal.ast)
                   : (node.data.value || '0');
-              const ast = substituteAndSimplify(lib, wiredIn.ast, { ...scopeVars, [v]: rep }, false);
+              const ast = substituteAndSimplify(lib, wiredIn.ast, { [v]: rep }, false);
               results[id] = {
                 ast,
                 latex: astToLatex(ast),
                 text: lib.printNode(ast),
                 numeric: evalNumeric(ast, {}),
                 steps: [{ title: `Substitute ${v} = ${rep}`, latex: astToLatex(ast) }],
-                scope: scopeVars,
+                scope: { [v]: rep },
                 valPiped,
                 valPipedText,
                 pipedVariable: sliderVar,
@@ -279,7 +278,7 @@ export default function App() {
           } else if (node.type === 'reim') {
             const wiredIn = getIn('in');
             if (!wiredIn?.ast) {
-              results[id] = { empty: true, scope: scopeVars };
+              results[id] = { empty: true, scope: {} };
             } else {
               const s = astToInputString(wiredIn.ast);
               const optsC = makeOpts(lib, true);
@@ -296,7 +295,7 @@ export default function App() {
                   abs: { ast: absAst, latex: astToLatex(absAst), text: lib.printNode(absAst) },
                   conj: { ast: conjAst, latex: astToLatex(conjAst), text: lib.printNode(conjAst) },
                 },
-                scope: scopeVars,
+                scope: {},
               };
             }
           } else if (node.type === 'solve') {
@@ -308,7 +307,7 @@ export default function App() {
 
             // A slider wired into `eq` means "bind this slider's variable",
             // not "replace the equation with the slider's current value".
-            const localScope = { ...scopeVars };
+            const localScope = {};
             if (wiredSrc?.type === 'slider' && isValidSymbol(wiredSrc.data.variable)) {
               localScope[wiredSrc.data.variable.trim()] = String(wiredSrc.data.value);
             }
@@ -343,18 +342,18 @@ export default function App() {
           } else if (node.type === 'plot') {
             const exprInputs = getAllIn('exprs').filter((x) => x.ast);
             const rootInputs = getAllIn('roots').flatMap((x) => x.roots || []);
-            results[id] = { exprInputs, rootInputs, scope: scopeVars };
+            results[id] = { exprInputs, rootInputs, scope: {} };
           } else if (node.type === 'inspector') {
             const wiredIn = getIn('in');
-            results[id] = { target: wiredIn || null, scope: scopeVars };
+            results[id] = { target: wiredIn || null, scope: {} };
           }
         } catch (err) {
-          results[id] = { error: err?.message || 'Evaluation error', scope: scopeVars };
+          results[id] = { error: err?.message || 'Evaluation error', scope: {} };
         }
       }
     }
 
-    return { results, globalScope };
+    return { results };
   }, [nodes, edges, libState.lib, settings]);
 
   // ============================================================================
@@ -1033,12 +1032,16 @@ export default function App() {
               ) : <span className="text-xs opacity-50">No derivation steps</span>
             ) : (
               <div className="space-y-1 font-mono text-[11px]">
-                {Object.entries(evalResults.globalScope).map(([k, v]) => (
-                  <div key={k} className="flex justify-between">
-                    <span className="text-emerald-400">{k}</span>
-                    <span>{v}</span>
-                  </div>
-                ))}
+                {target.scope && Object.keys(target.scope).length > 0 ? (
+                  Object.entries(target.scope).map(([k, v]) => (
+                    <div key={k} className="flex justify-between">
+                      <span className="text-emerald-400">{k}</span>
+                      <span>{v}</span>
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-xs opacity-45">No variable bindings</span>
+                )}
               </div>
             )}
           </div>
@@ -1225,17 +1228,6 @@ export default function App() {
                     className="accent-indigo-500"
                   />
                 </label>
-                <div className="space-y-1">
-                  <div className="opacity-70">Variable Scope Mode</div>
-                  <select
-                    value={settings.scopeMode}
-                    onChange={(e) => setSettings((s) => ({ ...s, scopeMode: e.target.value }))}
-                    className={`w-full px-2 py-1 rounded border text-xs ${dark ? 'bg-slate-950 border-slate-700' : 'bg-slate-50 border-slate-300'}`}
-                  >
-                    <option value="hybrid">Hybrid (Wires + Shared Slider Scope)</option>
-                    <option value="explicit">Explicit Wires Only</option>
-                  </select>
-                </div>
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
                   <span>Show Minimap</span>
                   <input
@@ -1712,12 +1704,14 @@ export default function App() {
               {dockTab === 'scope' ? (
                 <div className="space-y-2">
                   <div className="text-[11px] opacity-60">
-                    Active Slider Scope ({settings.scopeMode === 'hybrid' ? 'Hybrid Shared' : 'Explicit Wires Only'})
+                    Active Variable Bindings{selectedNode ? ` — ${NODE_META[selectedNode.type]?.label}` : ''}
                   </div>
-                  {Object.keys(evalResults.globalScope).length === 0 ? (
-                    <div className="text-xs opacity-45">No active sliders on canvas.</div>
+                  {!selectedNode ? (
+                    <div className="text-xs opacity-45">Select a block to see its wired variable bindings.</div>
+                  ) : !selectedRes?.scope || Object.keys(selectedRes.scope).length === 0 ? (
+                    <div className="text-xs opacity-45">No variable bindings on this block.</div>
                   ) : (
-                    Object.entries(evalResults.globalScope).map(([k, v]) => (
+                    Object.entries(selectedRes.scope).map(([k, v]) => (
                       <div key={k} className={`flex items-center justify-between px-3 py-2 rounded-lg font-mono text-xs ${dark ? 'bg-slate-900' : 'bg-slate-100'}`}>
                         <span className="text-emerald-400 font-bold">{k}</span>
                         <span>{v}</span>

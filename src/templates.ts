@@ -37,10 +37,10 @@ export function getTemplate(name) {
         { id: 'e_c1', from: 'expr_z', fromPort: 'out', to: 'reim_1', toPort: 'in' },
         { id: 'e_c2', from: 'expr_z', fromPort: 'out', to: 'plot_c', toPort: 'exprs' },
         { id: 'e_c3', from: 'solve_c', fromPort: 'roots', to: 'plot_c', toPort: 'roots' },
+        { id: 'e_c4', from: 'sl_a', fromPort: 'out', to: 'expr_z', toPort: 'vars' },
+        { id: 'e_c5', from: 'sl_b', fromPort: 'out', to: 'expr_z', toPort: 'vars' },
       ],
-      annotations: [
-        { id: 'ann_c1', from: 'sl_a', to: 'expr_z', label: 'live scope a, b' },
-      ],
+      annotations: [],
     };
   }
 
@@ -109,6 +109,7 @@ export function getTemplate(name) {
       },
     ],
     edges: [
+      { id: 'e0', from: 'sl_a', fromPort: 'out', to: 'expr_f', toPort: 'vars' },
       { id: 'e1', from: 'expr_f', fromPort: 'out', to: 'diff_1', toPort: 'in' },
       { id: 'e2', from: 'expr_f', fromPort: 'out', to: 'taylor_1', toPort: 'in' },
       { id: 'e3', from: 'sl_xo', fromPort: 'out', to: 'taylor_1', toPort: 'center' },

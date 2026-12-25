@@ -34,7 +34,7 @@ export const NODE_META = {
     label: 'Expression',
     accent: '#6366f1',
     defaultSize: { w: 280, h: 162 },
-    inputs: [],
+    inputs: [{ id: 'vars', label: 'vars', type: 'num', accepts: ['num'], multi: true }],
     outputs: [{ id: 'out', label: 'expr', type: 'expr' }],
   },
   diff: {
