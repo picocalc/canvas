@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CURVE_PALETTE } from '../constants';
 import { evalComplex, evalNumeric } from '../math/evaluators';
 
-export function InteractivePlotCanvas({ exprItems, rootItems, mode, showTangent, tangentX, dark }) {
+export function InteractivePlotCanvas({ exprItems, rootItems, mode, dark }) {
   const canvasRef = useRef(null);
   const [view, setView] = useState({ cx: 0, cy: 0, scale: 38 });
   const [hover, setHover] = useState(null);
@@ -112,33 +112,6 @@ export function InteractivePlotCanvas({ exprItems, rootItems, mode, showTangent,
         ctx.stroke();
       });
 
-      // Optional tangent line on first curve
-      if (showTangent && exprItems[0]?.ast) {
-        const f0 = exprItems[0].ast;
-        const x0 = Number(tangentX) || 0;
-        const y0 = evalNumeric(f0, { x: x0 });
-        const eps = 1e-5;
-        const slope = (evalNumeric(f0, { x: x0 + eps }) - evalNumeric(f0, { x: x0 - eps })) / (2 * eps);
-        if (Number.isFinite(y0) && Number.isFinite(slope)) {
-          ctx.strokeStyle = '#fb7185';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 4]);
-          ctx.beginPath();
-          const xL = toWorldX(0);
-          const xR = toWorldX(w);
-          ctx.moveTo(0, toScreenY(y0 + slope * (xL - x0)));
-          ctx.lineTo(w, toScreenY(y0 + slope * (xR - x0)));
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Point
-          ctx.fillStyle = '#fb7185';
-          ctx.beginPath();
-          ctx.arc(toScreenX(x0), toScreenY(y0), 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
       // Root markers on x-axis
       rootItems.forEach((r) => {
         if (!Number.isFinite(r.numeric)) return;
@@ -206,7 +179,7 @@ export function InteractivePlotCanvas({ exprItems, rootItems, mode, showTangent,
       ctx.stroke();
       ctx.setLineDash([]);
     }
-  }, [exprItems, rootItems, mode, showTangent, tangentX, view, hover, dark]);
+  }, [exprItems, rootItems, mode, view, hover, dark]);
 
   const handlePointerDown = (e) => {
     e.stopPropagation();

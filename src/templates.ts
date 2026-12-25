@@ -30,7 +30,7 @@ export function getTemplate(name) {
         },
         {
           id: 'plot_c', type: 'plot', x: 1155, y: 90, w: 450, h: 380,
-          data: { mode: 'argand', showTangent: false, tangentX: 0 },
+          data: { mode: 'argand' },
         },
       ],
       edges: [
@@ -101,7 +101,7 @@ export function getTemplate(name) {
       },
       {
         id: 'plot_1', type: 'plot', x: 1145, y: 90, w: 470, h: 365,
-        data: { mode: 'cartesian', showTangent: true, tangentX: 1 },
+        data: { mode: 'cartesian' },
       },
       {
         id: 'insp_1', type: 'inspector', x: 1145, y: 475, w: 470, h: 265,

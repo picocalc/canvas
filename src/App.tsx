@@ -531,7 +531,7 @@ export default function App() {
       subst: { variable: 'x', value: '2' },
       reim: {},
       solve: { expr: 'x^2 - 4*x + 2 = 0', variable: 'x', complex: false },
-      plot: { mode: 'cartesian', showTangent: false, tangentX: 0 },
+      plot: { mode: 'cartesian' },
       inspector: { tab: 'ast' },
       note: { editing: true, content: '### Note\nWrite Markdown & KaTeX like $\\int_0^\\pi \\sin(x)\\,dx = 2$.' },
     };
@@ -660,7 +660,7 @@ export default function App() {
               convertedNodes.push({ id, type: 'solve', x, y, w: 320, h: 220, data: { expr: cell.expr || cell.expression || '', variable: cell.variable || 'x', complex: !!cell.complex } });
               if (prevNodeId && !cell.expr) convertedEdges.push({ id: uid('e'), from: prevNodeId, fromPort: 'out', to: id, toPort: 'in' });
             } else if (t === 'plot') {
-              convertedNodes.push({ id, type: 'plot', x, y, w: 450, h: 360, data: { mode: cell.mode === 'argand' ? 'argand' : 'cartesian', showTangent: false, tangentX: 0 } });
+              convertedNodes.push({ id, type: 'plot', x, y, w: 450, h: 360, data: { mode: cell.mode === 'argand' ? 'argand' : 'cartesian' } });
               if (prevNodeId) convertedEdges.push({ id: uid('e'), from: prevNodeId, fromPort: 'out', to: id, toPort: 'exprs' });
             } else {
               convertedNodes.push({ id, type: 'expr', x, y, w: 280, h: 162, data: { expr: cell.expr || cell.expression || 'x^2', complex: !!cell.complex } });
@@ -948,7 +948,7 @@ export default function App() {
     if (node.type === 'plot') {
       return (
         <div className="flex flex-col h-[calc(100%-4px)] gap-2" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-[11px]">
             <div className="flex rounded-md overflow-hidden border border-slate-500/30">
               <button
                 onClick={() => updateNodeData(node.id, { mode: 'cartesian' })}
@@ -963,34 +963,12 @@ export default function App() {
                 ℂ Argand
               </button>
             </div>
-            {node.data.mode !== 'argand' && (
-              <label className="flex items-center gap-1.5 cursor-pointer opacity-80">
-                <input
-                  type="checkbox"
-                  checked={!!node.data.showTangent}
-                  onChange={(e) => updateNodeData(node.id, { showTangent: e.target.checked })}
-                  className="accent-rose-500"
-                />
-                <span>Tangent</span>
-                {node.data.showTangent && (
-                  <input
-                    type="number"
-                    step={0.25}
-                    value={node.data.tangentX ?? 0}
-                    onChange={(e) => updateNodeData(node.id, { tangentX: Number(e.target.value) })}
-                    className={`${inputCls} w-14 py-0 text-[10px]`}
-                  />
-                )}
-              </label>
-            )}
           </div>
           <div className="flex-1 min-h-0">
             <InteractivePlotCanvas
               exprItems={res.exprInputs || []}
               rootItems={res.rootInputs || []}
               mode={node.data.mode || 'cartesian'}
-              showTangent={!!node.data.showTangent}
-              tangentX={node.data.tangentX ?? 0}
               dark={dark}
             />
           </div>
