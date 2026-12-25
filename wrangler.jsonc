@@ -1,0 +1,18 @@
+{
+  "$schema": "https://esm.sh/wrangler/config-schema.json?raw",
+
+  "name": "calc-canvas",
+  "compatibility_date": "2026-12-10",
+
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+
+  "build": {
+    "command": "bun run build",
+    "cwd": "."
+  },
+
+  "observability": { "logs": { "enabled": true } }
+}
